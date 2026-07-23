@@ -1,12 +1,14 @@
 "use client";
-import { useStrata } from "@/lib/store";
+import { useActiveFile, useSource } from "@/lib/store";
 import { logicalDockerLines } from "@/lib/lint-engine";
 
 const CREATES = new Set(["RUN", "COPY", "ADD"]);
 
 export default function LayerStack({ onGoto }: { onGoto: (line: number) => void }) {
-  const file = useStrata((s) => s.activeFile());
-  const src = useStrata((s) => s.contents[s.active] ?? "");
+  const file = useActiveFile();
+  const src = useSource();
+
+  if (!file) return <div className="strata" />;
 
   if (file.lang === "dockerfile") {
     const units = logicalDockerLines(src);

@@ -1,8 +1,12 @@
 "use client";
-import { useStrata } from "@/lib/store";
+import { useStrata, useAllProblemCounts } from "@/lib/store";
 
 export default function TopBar() {
-  const { files, active, setActive, setPanel, problems } = useStrata();
+  const files = useStrata((s) => s.files);
+  const active = useStrata((s) => s.active);
+  const setActive = useStrata((s) => s.setActive);
+  const setPanel = useStrata((s) => s.setPanel);
+  const counts = useAllProblemCounts();
   return (
     <header className="top">
       <div className="brand">
@@ -19,7 +23,7 @@ export default function TopBar() {
 
       <nav className="tabs" aria-label="Open files">
         {files.map((f) => {
-          const errs = problems(f.name).filter((p) => p.severity === "error").length;
+          const errs = counts[f.name]?.errors ?? 0;
           return (
             <button
               key={f.name}

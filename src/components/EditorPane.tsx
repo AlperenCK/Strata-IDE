@@ -1,12 +1,15 @@
 "use client";
 import Editor, { type OnMount } from "@monaco-editor/react";
-import { useStrata } from "@/lib/store";
+import { useStrata, useActiveFile, useSource } from "@/lib/store";
 
 export default function EditorPane({ onMount }: { onMount: OnMount }) {
-  const file = useStrata((s) => s.activeFile());
-  const source = useStrata((s) => s.contents[s.active] ?? "");
+  const file = useActiveFile();
+  const source = useSource();
   const setContent = useStrata((s) => s.setContent);
   const active = useStrata((s) => s.active);
+  const wrap = useStrata((s) => s.wrap);
+
+  if (!file) return <div className="monaco-host" />;
 
   return (
     <div className="monaco-host">
@@ -23,6 +26,8 @@ export default function EditorPane({ onMount }: { onMount: OnMount }) {
           lineHeight: 20,
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
+          wordWrap: wrap ? "on" : "off",
+          wrappingIndent: "indent",
           renderWhitespace: "selection",
           smoothScrolling: true,
           padding: { top: 12 },

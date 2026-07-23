@@ -1,5 +1,5 @@
 "use client";
-import { useStrata } from "@/lib/store";
+import { useActiveFile, useSource } from "@/lib/store";
 import { compileDockerfile, compileYaml } from "@/lib/lint-engine";
 import type { ComposeService, DockerCompileResult, YamlCompileResult } from "@/lib/types";
 
@@ -180,8 +180,10 @@ function YamlOutput({ r, name }: { r: YamlCompileResult; name: string }) {
 }
 
 export default function OutputPanel() {
-  const file = useStrata((s) => s.activeFile());
-  const src = useStrata((s) => s.contents[s.active] ?? "");
+  const file = useActiveFile();
+  const src = useSource();
+
+  if (!file) return null;
 
   if (file.lang === "dockerfile") {
     return <DockerOutput r={compileDockerfile(src)} name={file.name} />;

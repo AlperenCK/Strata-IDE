@@ -1,8 +1,8 @@
 "use client";
-import { useStrata } from "@/lib/store";
+import { useProblems } from "@/lib/store";
 
 export default function ProblemsPanel({ onGoto }: { onGoto: (line: number, col: number) => void }) {
-  const problems = useStrata((s) => s.problems());
+  const problems = useProblems();
 
   if (!problems.length) {
     return (
