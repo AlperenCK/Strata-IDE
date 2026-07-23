@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OnMount, Monaco } from "@monaco-editor/react";
 import type { editor as MonacoEditor } from "monaco-editor";
-import { useStrata } from "@/lib/store";
+import { useStrata, useProblems, useActiveFile } from "@/lib/store";
 import TopBar from "./TopBar";
 import FileTree from "./FileTree";
 import LayerStack from "./LayerStack";
@@ -10,6 +10,10 @@ import EditorPane from "./EditorPane";
 import ProblemsPanel from "./ProblemsPanel";
 import OutputPanel from "./OutputPanel";
 import StatusBar from "./StatusBar";
+import SourceControl from "./SourceControl";
+import DiffView from "./DiffView";
+import { useRepo } from "@/lib/repo-store";
+import { useOpenRepoFile } from "@/lib/use-repo-file";
 
 export default function Strata() {
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
@@ -17,9 +21,29 @@ export default function Strata() {
 
   const active = useStrata((s) => s.active);
   const panel = useStrata((s) => s.panel);
+  const repo = useRepo();
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const setPanel = useStrata((s) => s.setPanel);
   const setCursor = useStrata((s) => s.setCursor);
-  const problems = useStrata((s) => s.problems());
+  const problems = useProblems();
+  const files = useStrata((s) => s.files);
+  const activeFile = useActiveFile();
+
+  useEffect(() => {
+    useStrata.persist.rehydrate();
+  }, []);
+
+  const saveActiveToRepo = async () => {
+    const store = useStrata.getState();
+    const f = store.files.find((x) => x.name === store.active);
+    if (!f?.repoPath) return;
+    setSaving("saving");
+    const ok = await useRepo.getState().saveFile(f.repoPath, store.contents[f.name] ?? "");
+    setSaving(ok ? "saved" : "error");
+    setTimeout(() => setSaving("idle"), 1800);
+  };
+
+  const openRepoFile = useOpenRepoFile();
 
   const gotoLine = (line: number, col = 1) => {
     const ed = editorRef.current;
@@ -58,6 +82,9 @@ export default function Strata() {
       setCursor(e.position.lineNumber, e.position.column),
     );
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => setPanel("output"));
+    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+      void saveActiveToRepo();
+    });
   };
 
   // Push diagnostics into Monaco as inline markers whenever they change.
@@ -93,8 +120,33 @@ export default function Strata() {
       <TopBar />
       <FileTree />
       <section className="editor">
-        <LayerStack onGoto={(line) => gotoLine(line)} />
-        <EditorPane onMount={handleMount} />
+        {files.length === 0 || !activeFile ? (
+          <div className="empty-editor">
+            <b>No file open</b>
+            <span>Create a file or import one from disk to start editing.</span>
+          </div>
+        ) : (
+          <>
+            <LayerStack onGoto={(line) => gotoLine(line)} />
+            <EditorPane onMount={handleMount} />
+            <DiffView />
+            {activeFile?.repoPath && (
+              <button
+                className={`savepill ${saving}`}
+                onClick={() => void saveActiveToRepo()}
+                title="Save to repository (Ctrl/Cmd+S)"
+              >
+                {saving === "saving"
+                  ? "Saving…"
+                  : saving === "saved"
+                    ? "Saved"
+                    : saving === "error"
+                      ? "Save failed"
+                      : "Save to repo"}
+              </button>
+            )}
+          </>
+        )}
       </section>
       <aside className="panel" aria-label="Diagnostics">
         <div className="ptabs">
@@ -111,9 +163,19 @@ export default function Strata() {
           >
             Output
           </button>
+          <button
+            className={`ptab ${panel === "git" ? "active" : ""}`}
+            onClick={() => setPanel("git")}
+            title="Source control"
+          >
+            Git
+            {repo.status.length > 0 && <span className="n">{repo.status.length}</span>}
+          </button>
         </div>
         <div className="pbody">
-          {panel === "problems" ? <ProblemsPanel onGoto={gotoLine} /> : <OutputPanel />}
+          {panel === "problems" && <ProblemsPanel onGoto={gotoLine} />}
+          {panel === "output" && <OutputPanel />}
+          {panel === "git" && <SourceControl onOpenFile={openRepoFile} />}
         </div>
       </aside>
       <StatusBar />

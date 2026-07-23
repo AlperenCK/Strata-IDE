@@ -52,4 +52,6 @@ export interface WorkspaceFile {
   name: string;
   lang: Lang;
   body: string;
+  /** Set when the file came from an opened git repository (repo-relative path). */
+  repoPath?: string;
 }
